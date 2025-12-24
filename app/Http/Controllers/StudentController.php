@@ -8,63 +8,103 @@ use App\Models\Classroom;
 
 class StudentController extends Controller
 {
-public function index() {
-    $students = Student::with('classroom')->get();
-    return view('students.index', compact('students'));
-}
+    public function index()
+    {
+        $students = Student::with('classroom')->latest()->get();
 
-public function show($id) {
-    $student = Student::findOrFail($id);
-    return view('students.details', compact('student'));
-}
+        return view('students.index', compact('students'));
+    }
 
-public function create() {
-    $classrooms = Classroom::all();
-    return view('students.create', compact('classrooms'));
-}
+    public function show($id)
+    {
+        $student = Student::with('classroom')->findOrFail($id);
 
-public function store(Request $request) {
-    $avg = ($request->math + $request->physics + $request->chemistry) / 3;
+        return view('students.details', compact('student'));
+    }
 
-    Student::create([
-        'name'=>$request->name,
-        'hometown'=>$request->hometown,
-        'classroom_id'=>$request->classroom_id,
-        'math'=>$request->math,
-        'physics'=>$request->physics,
-        'chemistry'=>$request->chemistry,
-        'average'=>$avg
-    ]);
+    public function create()
+    {
+        $classrooms = Classroom::all();
 
-    return redirect('/students');
-}
+        return view('students.create', compact('classrooms'));
+    }
 
-public function edit($id) {
-    $student = Student::findOrFail($id);
-    $classrooms = Classroom::all();
-    return view('students.edit', compact('student','classrooms'));
-}
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'hometown' => ['required', 'string', 'max:255'],
+            'classroom_id' => ['required', 'exists:classrooms,id'],
+            'math' => ['required', 'numeric', 'between:0,10'],
+            'physics' => ['required', 'numeric', 'between:0,10'],
+            'chemistry' => ['required', 'numeric', 'between:0,10'],
+        ]);
 
-public function update(Request $request, $id) {
-    $avg = ($request->math + $request->physics + $request->chemistry) / 3;
+        $data['average'] = round(($data['math'] + $data['physics'] + $data['chemistry']) / 3, 2);
 
-    Student::where('id',$id)->update([
-        'name'=>$request->name,
-        'hometown'=>$request->hometown,
-        'classroom_id'=>$request->classroom_id,
-        'math'=>$request->math,
-        'physics'=>$request->physics,
-        'chemistry'=>$request->chemistry,
-        'average'=>$avg
-    ]);
+        Student::create($data);
 
-    return redirect('/students');
-}
+        return redirect('/students')->with('status', 'Đã thêm sinh viên mới.');
+    }
 
-public function destroy($id) {
-    Student::destroy($id);
-    return redirect('/students');
-}
+    public function edit($id)
+    {
+        $student = Student::findOrFail($id);
+        $classrooms = Classroom::all();
 
+        return view('students.edit', compact('student', 'classrooms'));
+    }
 
+    public function update(Request $request, $id)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'hometown' => ['required', 'string', 'max:255'],
+            'classroom_id' => ['required', 'exists:classrooms,id'],
+            'math' => ['required', 'numeric', 'between:0,10'],
+            'physics' => ['required', 'numeric', 'between:0,10'],
+            'chemistry' => ['required', 'numeric', 'between:0,10'],
+        ]);
+
+        $data['average'] = round(($data['math'] + $data['physics'] + $data['chemistry']) / 3, 2);
+
+        Student::where('id', $id)->update($data);
+
+        return redirect('/students')->with('status', 'Đã cập nhật thông tin.');
+    }
+
+    public function destroy($id)
+    {
+        Student::destroy($id);
+
+        return redirect('/students')->with('status', 'Đã xóa sinh viên.');
+    }
+
+    public function byClass(Request $request)
+    {
+        $classrooms = Classroom::all();
+        $students = collect();
+        $selectedClassroomId = $request->input('classroom_id');
+
+        if ($selectedClassroomId) {
+            $students = Student::with('classroom')
+                ->where('classroom_id', $selectedClassroomId)
+                ->latest()
+                ->get();
+        }
+
+        return view('students.by_class', compact('classrooms', 'students', 'selectedClassroomId'));
+    }
+
+    public function statistics()
+    {
+        $passStudents = Student::where('average', '>=', 5)->orderByDesc('average')->get();
+        $excellentStudents = Student::where(function ($query) {
+            $query->where('math', 10)
+                ->orWhere('physics', 10)
+                ->orWhere('chemistry', 10);
+        })->orderBy('name')->get();
+
+        return view('students.statistics', compact('passStudents', 'excellentStudents'));
+    }
 }

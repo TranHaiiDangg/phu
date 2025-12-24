@@ -16,3 +16,4 @@ Route::get('/students/edit/{id}', [StudentController::class,'edit']);
 Route::post('/students/update/{id}', [StudentController::class,'update']);
 Route::get('/students/delete/{id}', [StudentController::class,'destroy']);
 Route::get('/students/by-class', [StudentController::class,'byClass']);
+Route::get('/students/statistics', [StudentController::class,'statistics']);
